@@ -30,6 +30,8 @@ func _run() -> void:
 	await _check_wall_stairs("quake", QUAKE)
 	await _check_wall_stairs("surfsup", SURFSUP)
 	await _check_pitch_limit()
+	_check_look_share()
+	await _check_look_turns_on_the_tick()
 	print("%s" % ("FAILED %d" % _failed if _failed > 0 else "ALL PASSED"))
 	quit(1 if _failed > 0 else 0)
 
@@ -121,6 +123,55 @@ func _check_pitch_limit() -> void:
 			and Vector3(forward.x, 0.0, forward.z).dot(body_forward) > 0.0,
 			"view stays facing forward at the pitch limit under tilt (%.0f)" % look_up
 		)
+	player.queue_free()
+	await process_frame
+
+
+# A steady turn polled once per frame must reach every tick evenly at any frame rate.
+func _check_look_share() -> void:
+	const TICK_RATE: float = 60.0
+	# Wall clock error between the frame that set the clock and the tick that reads it.
+	const CLOCK_ERROR: float = -0.2
+	for fps: int in [20, 30, 45, 60, 75, 100, 144, 300]:
+		var pending: float = 0.0
+		var tick: int = 0
+		var worst: float = 0.0
+		for frame: int in range(1, fps * 2 + 1):
+			var poll_tick: float = frame * TICK_RATE / fps
+			pending += TICK_RATE / fps
+			while tick + 1 <= floori(poll_tick):
+				tick += 1
+				var share: float = SUCCCamera.yaw_for_tick(
+					pending, tick, poll_tick + CLOCK_ERROR, poll_tick - floorf(poll_tick)
+				)
+				pending -= share
+				worst = maxf(worst, absf(share - 1.0))
+		_expect(worst < 0.001, "look turns every tick evenly at %d FPS (off %.4f)" % [fps, worst])
+
+
+func _check_look_turns_on_the_tick() -> void:
+	var player: SUCC = CHARACTER.instantiate()
+	player.config = SURFSUP
+	player.position = Vector3(0.0, 0.1, 10.0)
+	root.add_child(player)
+	await physics_frame
+	await process_frame
+	var rig: SUCCCamera = player.camera_rig
+	rig.turn(Vector2(0.5, 0.0))
+	_expect(is_zero_approx(player.rotation.y), "look leaves the body alone between ticks")
+	# One frame for the turn to be drawn, since this one may have placed the rig already.
+	await process_frame
+	await process_frame
+	_expect(is_equal_approx(rig.global_rotation.y, -0.5), "the view turns at once")
+	for _tick: int in 30:
+		await physics_frame
+	_expect(
+		is_equal_approx(player.rotation.y, -0.5) \
+		and is_equal_approx(player.read_local_input().yaw, -0.5),
+		"the body catches up with the view (%.4f)" % player.rotation.y
+	)
+	rig.turn(Vector2(0.25, 0.0))
+	_expect(is_equal_approx(player.rotation.y, -0.75), "a turn inside a tick applies at once")
 	player.queue_free()
 	await process_frame
 

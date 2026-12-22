@@ -787,6 +787,7 @@ func _apply_render_offsets() -> void:
 	var origin: Vector3 = _previous_physics_position.lerp(_current_physics_position, fraction)
 	var yaw: float = global_rotation.y
 	if camera_rig:
+		yaw += camera_rig.pending_yaw
 		camera_rig.set_step_offset(lerpf(_previous_view_offset, _view_offset, fraction))
 		camera_rig.place(origin, yaw)
 	if visual_root:

@@ -4,6 +4,24 @@ All notable changes to SUCC are documented here. Format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
+### Added
+
+- `SUCCCamera.pending_yaw`, the part of the view's yaw the body has not turned by yet.
+
+### Changed
+
+- Mouse look and `SUCCCamera.turn()` now turn the body at the start of the next physics tick instead of at once.
+  The camera and `visual_root` still follow the mouse every frame.
+  Code that aims from the body's `rotation.y` should add `camera_rig.pending_yaw` to match the crosshair.
+- A `turn()` made inside a physics tick, or with a `yaw_target` that is not a `SUCC`, still applies at once.
+
+### Fixed
+
+- Strafing gained less speed at low frame rates.
+  Mouse motion arrives once per frame, so some ticks turned by several frames' worth and others not at all; each tick now takes only its own share.
+
 ## [0.2.0] - 2026-10-31
 
 ### Added
@@ -118,7 +136,8 @@ Most of these were found by running the movement against the original engine sou
 - **Camera offsets never reached the screen.** Step smoothing wrote `camera.position.y`, but the camera is a child of a `SpringArm3D`, which overwrites its child's transform every frame. Offsets now move the arm itself through a `view_height` property, so stair smoothing works for the first time, and head bob works at all.
 - `_has_clearance()` allocated a shape and query parameters on every call.
 
-[Unreleased]: https://github.com/bearlikelion/SUCC/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/bearlikelion/SUCC/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/bearlikelion/SUCC/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/bearlikelion/SUCC/compare/v0.1.7...v0.2.0
 [0.1.1]: https://github.com/bearlikelion/SUCC/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/bearlikelion/SUCC/releases/tag/v0.1.0
